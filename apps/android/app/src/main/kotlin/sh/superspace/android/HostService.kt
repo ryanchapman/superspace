@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.concurrent.thread
@@ -153,8 +154,13 @@ class HostService : Service() {
             // Stopped.
         }
         host = null
-        process.waitFor()
-        return error ?: last
+        val said = error ?: last.ifEmpty { "It ended without a message." }
+        // Java reports a signal as 128 and its number. 31 is Android refusing a system call.
+        val code = process.waitFor()
+        val how = if (code > 128) "signal ${code - 128}" else "exit code $code"
+        // Only the host's own start-up output, which never holds anything from a session.
+        if (!stopping) Log.w("Superspace", "The host ended with $how: $said")
+        return "$said ($how)"
     }
 
     private fun fail(why: String) {

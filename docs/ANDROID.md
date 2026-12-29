@@ -7,6 +7,7 @@
 | Part | What it does |
 | --- | --- |
 | `build-runtime.ts` | Collects what the phone needs, pinned by hash: Node, git, Bash, ssh and small tools from Alpine Linux, the published `claude` and `codex`, and this repository's host and web build. |
+| `android-calls.c` | Keeps Node, Bash and the small tools clear of system calls that Android's filter ends an app for. |
 | `Runtime.kt` | Unpacks that into the app's own files and starts programs with the right environment. |
 | `HostService.kt` | Keeps the host running in a foreground service, restarts it if it fails, and keeps the phone awake only while an agent works. |
 | `NetworkProxy.kt` | Gives programs their network. They look for name servers in `/etc/resolv.conf`, which Android lacks. |
@@ -18,7 +19,7 @@ Claude Code is started through the musl loader, because Android has no `/lib/ld-
 
 ## Build and install
 
-Needs Node 23.6+, JDK 17, Gradle 9.5+, the Android SDK (platform 36), `patchelf` and `zip`.
+Needs Node 23.6+, JDK 17, Gradle 9.5+, the Android SDK (platform 36), `patchelf`, `zip`, `clang` and `lld`.
 
 ```bash
 npm ci
@@ -42,8 +43,8 @@ On GrapheneOS, leave the app's **Network** permission on, and leave **Dynamic co
 
 ## Not yet known
 
-Everything above was checked with the real arm64 programs under emulation on Linux, not on a phone. Still open there:
+On a moto g play 2026 with GrapheneOS (Android 17), a first build installed, unpacked, and ran every program's `--version`, but its host ended at start, most likely because Node set up io_uring. `android-calls.c` is the answer to that, checked under emulation on Linux only. Still open on a phone:
 
-- whether Android's system call filter lets Node, Claude Code and Codex run as they are (Shibari runs the same two agent builds on the same phone, but not Node);
-- whether Codex's own Linux sandbox works. If not, its commands fail or ask to run without it; Superspace never turns it off by itself;
+- whether the host, Claude Code and Codex now run whole sessions under Android's system call filter;
+- how Codex runs commands. Its Linux sandbox needs bubblewrap, which isn't included and needs kernel features Android keeps from apps. So sandboxed commands fail, and Codex has to ask to run them without it; Superspace never turns the sandbox off by itself;
 - how it behaves in a phone's memory, and whether Android's limit of 32 child processes for each app gets in the way.

@@ -5,7 +5,7 @@
 //   app/src/main/jniLibs/arm64-v8a/      Claude Code, Codex and the musl loader, exactly as published
 //
 // Run from the repository with Node 23.6+:  node apps/android/build-runtime.ts
-// Needs `patchelf` and `zip`. Everything downloaded is pinned by hash below, and none of it is committed.
+// Needs `patchelf`, `zip`, `clang` and `lld`. Everything downloaded is pinned by hash below, and none of it is committed.
 //
 // The small programs come from Alpine Linux, through Docker's official images, because they use
 // musl: Android's system call filter kills some programs built for glibc. Alpine's programs name
@@ -28,6 +28,7 @@ const LIBS = join(HERE, 'app', 'src', 'main', 'jniLibs', 'arm64-v8a');
 /** Where the app unpacks it (Runtime.kt). Programs hold this path, so it can't differ. */
 const PREFIX = '/data/data/sh.superspace.android/files/usr';
 const LOADER = 'ld-musl-aarch64.so.1';
+const CALLS = 'libandroidcalls.so';
 
 // Layers of Docker's official images for arm64, all on Alpine 3.25.1. To update: take the layers
 // of the new images' arm64 manifests, all with the same Alpine base layer.
@@ -213,7 +214,15 @@ function patchPrograms(usr: string): void {
       // A library, or a static program.
     }
     if (interpreter) run('patchelf', ['--set-interpreter', `${PREFIX}/lib/${LOADER}`, '--set-rpath', `${PREFIX}/lib`, path]);
+    // First in the program's list, so its functions are found before musl's.
+    if (interpreter) run('patchelf', ['--add-needed', CALLS, path]);
   }
+}
+
+/** The library that keeps programs clear of system calls Android ends them for. */
+function buildCalls(usr: string): void {
+  const target = ['--target=aarch64-linux-musl', '-fuse-ld=lld', '-nostdlib', '-shared', '-fPIC', '-O2', '-Wall', '-Werror'];
+  run('clang', [...target, '-Wl,-z,max-page-size=16384', `-Wl,-soname,${CALLS}`, '-o', join(usr, 'lib', CALLS), join(HERE, 'android-calls.c')]);
 }
 
 /** The host as it runs on the Mac, without development packages or the Agent SDK's own `claude`. */
@@ -236,6 +245,7 @@ mkdirSync(usr, { recursive: true });
 const links = assemblePrefix(await Promise.all(LAYERS.map(layer)), usr);
 patchPrograms(usr);
 patchScripts(usr);
+buildCalls(usr);
 renameSync(join(usr, 'lib', LOADER), join(LIBS, 'libmusl_loader.so'));
 chmodSync(join(LIBS, 'libmusl_loader.so'), 0o755);
 await Promise.all(AGENTS.map(agent));
