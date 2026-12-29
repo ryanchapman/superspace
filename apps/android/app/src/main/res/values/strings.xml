@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Superspace</string>
+    <string name="accounts">Accounts</string>
+    <string name="change_host">Phone or Mac</string>
+</resources>

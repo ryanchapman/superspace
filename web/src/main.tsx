@@ -1,4 +1,5 @@
 import { render } from '@solidjs/web';
+import { initAndroidBridge } from './android.ts';
 import { App } from './App.tsx';
 import { desktopBridge } from './desktop.ts';
 import { registerExtension } from './extensions.ts';
@@ -10,6 +11,7 @@ import './styles.css';
 for (const name of ['html', 'superspace-ui', 'inline-vis']) registerExtension(name, renderHtmlExtension);
 applyTheme();
 
+initAndroidBridge();
 adoptPairingLink();
 unpaired.set(!key());
 

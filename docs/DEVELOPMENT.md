@@ -71,3 +71,4 @@ It combines **T3 Code’s** BYOS multi-model control, **bb’s** malleable works
 | Host, runner, messaging & state map | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Security & trust boundaries | [SECURITY.md](SECURITY.md) |
 | Running, testing & service management | [TESTING.md](TESTING.md) |
+| The Android app and running on a phone | [ANDROID.md](ANDROID.md) |

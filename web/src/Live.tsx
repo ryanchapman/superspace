@@ -6,6 +6,7 @@ import type { BackendId, BackendOption, CommandOption, GoalVerifyChoice, LiveSta
 import { parseLeadingMentions } from '../../shared/mentions.ts';
 import { GoalCreateForm } from './GoalStrip.tsx';
 import { Markdown } from './Markdown.tsx';
+import { confirmOnPhone } from './android.ts';
 import { ApiError, post, requestIds, sessionPath } from './api.ts';
 import { formatElapsed } from './rows.ts';
 import { MODE_LABEL, Settings, startOptions } from './settings.tsx';
@@ -216,6 +217,10 @@ const answerRequest = (
     ...(expectedRevision ? { expectedRevision } : {}),
   });
 
+/** Risky approvals (deny is the default) also need the fingerprint or screen lock in the Android app. */
+const needsPhoneConfirmation = (req: PendingRequest, body: unknown) =>
+  req.defaultToNo === true && (body as { behavior?: string }).behavior === 'allow';
+
 function inputSummary(p: PendingRequest): string {
   const i = p.input as Record<string, unknown>;
   const v = i.command ?? i.file_path ?? i.url ?? i.pattern ?? i.query ?? Object.values(i).find((x) => typeof x === 'string');
@@ -285,6 +290,7 @@ function PermissionCard(props: PendingCardProps) {
     pointerDownId = undefined;
     void run(async () => {
       try {
+        if (needsPhoneConfirmation(snapReq, body)) await confirmOnPhone();
         const res = await answerRequest(snapSessionId, snapReq.requestId, body, snapReq.revision);
         onOutcome?.(res?.confirmed === false ? 'checking' : 'confirmed', label);
       } catch (err) {
@@ -582,6 +588,7 @@ function PlanCard(props: PendingCardProps) {
     pointerDownId = undefined;
     void run(async () => {
       try {
+        if (needsPhoneConfirmation(snapReq, body)) await confirmOnPhone();
         const res = await answerRequest(snapSessionId, snapReq.requestId, body, snapReq.revision);
         onOutcome?.(res?.confirmed === false ? 'checking' : 'confirmed', label);
       } catch (err) {

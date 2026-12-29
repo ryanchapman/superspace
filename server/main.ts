@@ -53,7 +53,7 @@ import { DEFAULT_SPACE_ID, Spaces } from './spaces.ts';
 import { attachmentsOf } from './attachments.ts';
 import { findFiles } from './files.ts';
 import { discoverLocalCommands, mergeCommands } from './commands.ts';
-import { GoalPushNotifier, PushManager } from './push.ts';
+import { goalPushPayloadForStatus, GoalPushNotifier, PushManager } from './push.ts';
 import { PairingManager } from './pairing.ts';
 import { getTranscribeStatus, MAX_AUDIO_BYTES, TranscribeError, transcribeAudio } from './transcribe.ts';
 import { TtsBridge, TtsError } from './tts.ts';
@@ -86,12 +86,13 @@ import {
 } from './worktrees.ts';
 import { codexVersion } from './codex.ts';
 import { agyVersion, readAgyUsage } from './acp.ts';
+import { AlertFeed } from './alertFeed.ts';
 import { deriveAttention, deriveGlance } from './attention.ts';
 import { QuotaTracker, expireStaleQuota, sqliteQuotaStore, withQuotaFreshness } from './quota.ts';
 import { codexItemsPath, CodexTranscript, readCodexSummary } from './codexEntries.ts';
 import { IMAGE_KEY, imageFrom } from './images.ts';
 import { logTo } from './log.ts';
-import { installSecret, matches } from './secret.ts';
+import { installSecret, matches, readCookie, readToken } from './secret.ts';
 import { RUNNER_PROTOCOL } from './runner.ts';
 import { errorCode, oplog, oplogThrottled } from './oplog.ts';
 import { claudeVersion, diskSpace, loginProblem, LOW_DISK_BYTES } from './health.ts';
@@ -1064,6 +1065,10 @@ let lastTimeOnly = 0;
 const TIME_ONLY_EVERY = 2000;
 let pushAlertBooted = false;
 let lastPushActionable = new Map<string, string>();
+/** For the Android app, which has no Google push: see alertFeed.ts. */
+const alertFeed = new AlertFeed();
+/** Rare on purpose: each one wakes the phone. */
+const ALERT_PING_MS = 4 * 60_000;
 
 function evaluatePushAlerts(list: SessionSummary[]): void {
   const next = new Map<string, string>();
@@ -1082,6 +1087,7 @@ function evaluatePushAlerts(list: SessionSummary[]): void {
     }
   }
   lastPushActionable = next;
+  alertFeed.sessions(next.size, hasNewBlocker);
   if (!pushAlertBooted) {
     pushAlertBooted = true;
     return;
@@ -1715,6 +1721,14 @@ async function knownFolders(): Promise<string[]> {
       // No config: sessions alone decide.
     }
   }
+  // The Android app's own projects folder, so a new phone has somewhere to start.
+  const projects = process.env.SUPERSPACE_PROJECTS_DIR;
+  if (projects) {
+    const inside = await readdir(projects, { withFileTypes: true }).catch(() => []);
+    for (const path of [projects, ...inside.filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => join(projects, d.name))]) {
+      if (!recent.has(path)) recent.set(path, 0);
+    }
+  }
   return [...recent.entries()].filter(([p]) => existsSync(p)).sort((a, b) => b[1] - a[1]).map(([p]) => p);
 }
 
@@ -1728,17 +1742,21 @@ const DEFAULT_MODELS: ModelOption[] = [
 const DEFAULT_CODEX_MODELS: ModelOption[] = [{ value: 'default', label: 'Default' }];
 const DEFAULT_AGY_MODELS: ModelOption[] = [{ value: 'default', label: 'Default' }];
 
+/** The host runs inside the Android app (apps/android), on the phone itself. */
+const PHONE = process.env.SUPERSPACE_PHONE === '1';
+
 const DEFAULT_PERMISSION_MODE_KEY = 'default_permission_mode';
 
 /**
  * Reads the host-wide default permission mode for fresh UI-created sessions.
- * - Unset row -> `'super'` (Oskar's explicit default).
+ * - Unset row -> `'super'` (Oskar's explicit default); on a phone `'default'` (Ask), because no
+ *   Seatbelt holds the agent there.
  * - Valid primary mode -> that mode.
  * - Malformed/corrupt value -> fails safe to `'default'` (never silently grants `'super'`).
  */
 function readDefaultPermissionMode(): PermissionMode {
   const row = db.sql.prepare('SELECT value FROM agent_meta WHERE key = ?').get(DEFAULT_PERMISSION_MODE_KEY) as { value?: unknown } | undefined;
-  if (!row) return 'super';
+  if (!row) return PHONE ? 'default' : 'super';
   if (typeof row.value === 'string' && PRIMARY_PERMISSION_MODES.includes(row.value as PrimaryPermissionMode)) {
     return row.value as PermissionMode;
   }
@@ -2206,6 +2224,7 @@ const goals = new GoalEngine({
       void routines.handleGoalTransition(goal).catch(() => {});
       return;
     }
+    alertFeed.goal(goal.id, goal.revision, goalPushPayloadForStatus(goal.status)?.goal);
     void goalPush.notify(goal).catch(() => {});
   },
 });
@@ -2489,6 +2508,7 @@ const routines = new RoutineScheduler({
   onRunSettled: (settled, goal) => {
     // Quiet-by-default: ONLY push-notify routine runs that actually surfaced or need the human!
     if (settled.status !== 'completed_quiet' && settled.status !== 'cancelled') {
+      alertFeed.goal(goal.id, goal.revision, goalPushPayloadForStatus(goal.status)?.goal);
       void goalPush.notify(goal).catch(() => {});
     }
   },
@@ -5767,6 +5787,16 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     await attached;
     return json(res, await conversations.list((url.searchParams.get('q') ?? '').slice(0, 200), (id) => driver.has(id), importedCopies()));
   }
+  if (parts[1] === 'alerts' && parts[2] === 'stream' && parts.length === 3) {
+    sseHeaders(res);
+    const stop = alertFeed.subscribe((state) => send(res, 'alerts', JSON.stringify(state)));
+    const ping = setInterval(() => send(res, 'ping', '{}'), ALERT_PING_MS);
+    res.on('close', () => {
+      clearInterval(ping);
+      stop();
+    });
+    return;
+  }
   if (parts[1] === 'events' && parts.length === 2) {
     const keepAlive = setInterval(() => send(res, 'ping', '{}'), 15_000);
     res.on('close', () => {
@@ -6215,9 +6245,13 @@ function refuse(res: ServerResponse, status: number, message: string): void {
 }
 
 // Local use on this Mac: http://localhost:PORT. Never counts as one of Oskar's remote devices.
+// On a phone every installed app can reach this port, so there (PHONE) nothing in
+// the API answers without a cookie that only the Superspace app has. See docs/ANDROID.md.
+const READ_TOKEN = PHONE ? readToken(SECRET) : undefined;
 const server = createServer((req, res) => {
   // Reject other origins' pages reaching us through DNS rebinding.
   if (!ALLOWED_HOSTS.has(req.headers.host ?? '')) return refuse(res, 403, 'Forbidden');
+  if (READ_TOKEN && req.url?.startsWith('/api/') && !matches(READ_TOKEN, readCookie(req.headers.cookie))) return refuse(res, 401, 'Only the Superspace app can use this host');
   contexts.set(req, { via: 'local', origin: `http://${req.headers.host}`, by: 'this Mac (local)' });
   handle(req, res);
 });
@@ -6294,6 +6328,16 @@ async function listenServeSocket(): Promise<void> {
 
 if (DEV) {
   vite = await (await import('vite')).createServer({ configFile: join(ROOT, 'vite.config.ts'), server: { middlewareMode: true, hmr: { server } }, appType: 'spa' });
+}
+
+// The Android app reads this line and keeps the phone awake only while an agent is working.
+if (PHONE) {
+  let last: boolean | undefined;
+  setInterval(() => {
+    const busy = driver.ids().some((id) => ['starting', 'working'].includes(driver.live(id)?.phase ?? ''));
+    if (busy !== last) console.log(`Superspace agents: ${busy ? 'working' : 'idle'}`);
+    last = busy;
+  }, 2000).unref();
 }
 
 // As a service, keep this Mac from idle-sleeping while the host runs. The assertion ends

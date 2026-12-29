@@ -17,7 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 
 // Git by absolute path from the usual install places, never found through PATH (which a
 // repository could plant a `git` on).
-const GIT = ['/opt/homebrew/bin/git', '/usr/local/bin/git', '/usr/bin/git'].find((p) => existsSync(p)) ?? '/usr/bin/git';
+const GIT = [process.env.SUPERSPACE_GIT ?? '', '/opt/homebrew/bin/git', '/usr/local/bin/git', '/usr/bin/git'].find((p) => existsSync(p)) ?? '/usr/bin/git';
 
 /**
  * Reads a small regular file without following a link or blocking on a pipe, up to `max`

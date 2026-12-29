@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="accounts"
+        android:shortcutShortLabel="@string/accounts">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="sh.superspace.android.AccountsActivity"
+            android:targetPackage="sh.superspace.android" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="change-host"
+        android:shortcutShortLabel="@string/change_host">
+        <intent
+            android:action="sh.superspace.android.CHANGE_HOST"
+            android:targetClass="sh.superspace.android.MainActivity"
+            android:targetPackage="sh.superspace.android" />
+    </shortcut>
+</shortcuts>

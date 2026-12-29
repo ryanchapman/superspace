@@ -23,6 +23,7 @@ import { post, requestIds } from '../api.ts';
 import { backendLabel, MAIN_PROFILE, plainTitle } from '../format.ts';
 import { Settings, startOptions } from '../settings.tsx';
 import { openFlow } from '../state/flow.ts';
+import { isPhoneHost, signInOnPhone } from '../android.ts';
 import { defaultPermissionModeStore, nextPrimaryPermissionMode } from '../state/permissionPrefs.ts';
 import { setTheme, themeStore } from '../theme.ts';
 import { StatusDot } from '../StatusDot.tsx';
@@ -159,7 +160,8 @@ export function SummonBar(props: SummonBarProps) {
 
   const activeBackend = createMemo(() => backends().find((b) => b.id === backend()));
   const models = createMemo(() => activeBackend()?.models ?? fallbackModels());
-  const isGit = createMemo(() => folders().find((f) => f.path === cwd())?.git ?? false);
+  // Git worktrees need the Mac's sandbox (server/worktrees.ts).
+  const isGit = createMemo(() => !isPhoneHost() && (folders().find((f) => f.path === cwd())?.git ?? false));
   const chosenProfile = createMemo(() => profiles().find((p) => p.name === MAIN_PROFILE));
   const backendReady = createMemo(() => (backend() === 'claude' ? chosenProfile()?.ready !== false : activeBackend()?.ready !== false));
   const canLaunch = createMemo(() => !!cwd() && !!promptText().trim() && backendReady() && !busy());
@@ -518,6 +520,22 @@ export function SummonBar(props: SummonBarProps) {
                     {busy() ? 'Summoning…' : 'Summon'}
                   </button>
                 </div>
+                <Show when={isPhoneHost() && !backendReady() && backend()}>
+                  {(b) => (
+                    <div class="summon-form-foot">
+                      <span class="muted small">{backendLabel(b())} isn’t signed in on this phone.</span>
+                      <Show when={b() !== 'antigravity'}>
+                        <button
+                          type="button"
+                          class="btn small"
+                          onClick={() => void signInOnPhone(b() === 'codex' ? 'codex' : 'claude').catch((err: Error) => setError(err.message))}
+                        >
+                          Sign in
+                        </button>
+                      </Show>
+                    </div>
+                  )}
+                </Show>
                 <Show when={error()}>
                   <div class="card-error">{error()}</div>
                 </Show>

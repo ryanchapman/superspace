@@ -7,9 +7,10 @@
 // SUPERSPACE_STATE_DIR.
 
 import { execFileSync } from 'node:child_process';
-import { closeSync, fstatSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { linkFile } from './linkFile.ts';
 
 export const REAL_STATE_DIR = join(homedir(), 'Library', 'Application Support', 'Superspace');
 
@@ -81,7 +82,7 @@ export function lockStateDir(stateDir: string, pid = process.pid): () => void {
   try {
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
-        linkSync(mine, lock);
+        linkFile(mine, lock);
         return () => {
           try {
             if (Number(readFileSync(lock, 'utf8')) === pid) rmSync(lock, { force: true });
@@ -98,7 +99,7 @@ export function lockStateDir(stateDir: string, pid = process.pid): () => void {
         const aside = `${lock}.stale.${pid}`;
         try {
           renameSync(lock, aside);
-          if (statSync(aside).ino !== found.stale) linkSync(aside, lock);
+          if (statSync(aside).ino !== found.stale) linkFile(aside, lock);
         } catch {
           // Someone else moved it first, or took the lock again: the next attempt sees.
         }
