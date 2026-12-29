@@ -1,10 +1,11 @@
 // Loaded into the runtime's programs ahead of musl (build-runtime.ts). Android ends an app's
-// process at any system call its filter doesn't list. Two kinds are known to get in the way:
+// process at any system call its filter doesn't list:
 //
 //   io_uring    Node's libuv sets it up as it starts, whatever UV_USE_IO_URING says. It hears that
 //               the kernel has none, which it is ready for: it uses epoll.
 //   faccessat2  musl uses it when Bash asks what the effective user may do with a file. For an app
-//               that is always the real user, so the older call answers the same.
+//               that is always the real user, so the older call answers the same. Android 17 on the
+//               phone this was tested on allows it; older versions may not.
 
 #include <stdarg.h>
 

@@ -43,8 +43,8 @@ On GrapheneOS, leave the app's **Network** permission on, and leave **Dynamic co
 
 ## Not yet known
 
-On a moto g play 2026 with GrapheneOS (Android 17), a first build installed, unpacked, and ran every program's `--version`, but its host ended at start, most likely because Node set up io_uring. `android-calls.c` is the answer to that, checked under emulation on Linux only. Still open on a phone:
+On a moto g play 2026 with GrapheneOS (Android 17) the app installs, the host starts in a few seconds and stays up, and the page opens. The host took 116 MB with no session running, with about 1 GB of the phone's memory still free. Still open on a phone:
 
-- whether the host, Claude Code and Codex now run whole sessions under Android's system call filter;
+- signing in, and whole sessions with Claude Code and Codex;
 - how Codex runs commands. Its Linux sandbox needs bubblewrap, which isn't included and needs kernel features Android keeps from apps. So sandboxed commands fail, and Codex has to ask to run them without it; Superspace never turns the sandbox off by itself;
 - how it behaves in a phone's memory, and whether Android's limit of 32 child processes for each app gets in the way.
