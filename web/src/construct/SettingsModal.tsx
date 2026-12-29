@@ -13,6 +13,7 @@ import { desktopBridge, type AppIconMode } from '../desktop.ts';
 import { LivingOrb } from '../LivingOrb.tsx';
 import { invalidateStartOptions, MODE_HINT, MODE_LABEL, startOptions } from '../settings.tsx';
 import { defaultPermissionModeStore, saveDefaultPermissionMode } from '../state/permissionPrefs.ts';
+import { isAndroidApp, isPhoneHost } from '../android.ts';
 import { disablePush, enablePush, getPushStatus, sendTestPush, type PushClientStatus } from '../state/push.ts';
 import {
   filterSettings,
@@ -695,7 +696,7 @@ export function SettingsModal(props: SettingsModalProps) {
             </div>
           </Show>
           <p class="smodal-footnote">
-            {MODE_HINT[activeDefaultMode()]} · Super runs with full workspace access and no prompts; host secrets stay protected in every mode.
+            {MODE_HINT[activeDefaultMode()]} · Super runs with full workspace access and no prompts; {isPhoneHost() ? 'on this phone, a program it starts could read or change anything Superspace has, including its key.' : 'host secrets stay protected in every mode.'}
           </p>
           <Show when={modeError()}>
             {(err) => <div class="card-error">{err()}</div>}
@@ -1243,7 +1244,7 @@ export function SettingsModal(props: SettingsModalProps) {
           </div>
           <div style={{ padding: '0 16px 13px', display: 'flex', 'flex-direction': 'column', gap: '6px' }}>
             <p class="smodal-footnote">
-              Push alerts carry zero session text — only that an agent needs your input. On iPhone, add Superspace to Home Screen in Safari first.
+              Push alerts carry zero session text — only that an agent needs your input. {isPhoneHost() ? 'They come straight from this phone.' : isAndroidApp() ? 'The Superspace app keeps its own connection to your Mac for them, without Google services.' : 'On iPhone, add Superspace to Home Screen in Safari first.'}
             </p>
             <Show when={pushNote()}>
               {(n) => <div class="smodal-inline-note">{n()}</div>}

@@ -14,7 +14,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   chmodSync,
-  linkSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -25,6 +24,7 @@ import {
 import { createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
+import { linkFile } from './linkFile.ts';
 import {
   MAX_DESKTOP_COORD_PT,
   MIN_DESKTOP_COORD_PT,
@@ -144,7 +144,7 @@ export function installDesktopExecToken(stateDir: string): string {
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}`;
   writeFileSync(tmp, token + '\n', { mode: 0o600 });
   try {
-    linkSync(tmp, file);
+    linkFile(tmp, file);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
     const theirs = readFileSync(file, 'utf8').trim();

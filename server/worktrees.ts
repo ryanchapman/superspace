@@ -29,6 +29,7 @@ import { findRepo, insideTree, isolated, readHead, readSafe, usesReftable } from
 
 // Prefer direct git binaries (never the /usr/bin/git xcrun shim) so Seatbelt can allowlist one binary.
 const GIT = [
+  process.env.SUPERSPACE_GIT ?? '',
   '/opt/homebrew/bin/git',
   '/usr/local/bin/git',
   '/Library/Developer/CommandLineTools/usr/bin/git',

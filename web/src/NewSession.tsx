@@ -5,6 +5,7 @@ import { fromStore } from './adapter.ts';
 import { AttachButton, AttachedFiles, messageInput, Suggestions } from './input.tsx';
 import { post, requestIds } from './api.ts';
 import { Settings, startOptions } from './settings.tsx';
+import { isPhoneHost, signInOnPhone } from './android.ts';
 import { defaultPermissionModeStore } from './state/permissionPrefs.ts';
 import { formatResetIn, quota as quotaStore, quotaClock, quotaFor, quotaProviderName } from './state/quota.ts';
 import { rankCarryTargets } from './state/carryTargets.ts';
@@ -113,7 +114,8 @@ export function NewSession(props: { onStarted: (id: string) => void }) {
     setError(undefined);
   };
 
-  const git = () => folders()?.find((f) => f.path === cwd())?.git ?? false;
+  // Git worktrees need the Mac's sandbox (server/worktrees.ts).
+  const git = () => !isPhoneHost() && (folders()?.find((f) => f.path === cwd())?.git ?? false);
   const isProfiledBackend = () => backend() === 'claude' || backend() === 'codex';
   const activeProfiles = () => (backend() === 'codex' ? codexProfiles() : profiles());
   const activeProfileName = () => (backend() === 'codex' ? codexProfile() : profile());
@@ -316,7 +318,7 @@ export function NewSession(props: { onStarted: (id: string) => void }) {
         <input type="checkbox" checked={worktree() && git()} disabled={!git()} onChange={(e) => setWorktree(e.currentTarget.checked)} />
         <span>
           Work in a new git worktree
-          <span class="muted"> {git() ? 'so it doesn’t touch the folder’s checkout' : '(not a git repository)'}</span>
+          <span class="muted"> {git() ? 'so it doesn’t touch the folder’s checkout' : isPhoneHost() ? '(only on a Mac)' : '(not a git repository)'}</span>
         </span>
       </label>
       <Show when={backend() === 'claude'}>
@@ -387,10 +389,20 @@ export function Profiles(props: { backend?: 'claude' | 'codex'; profiles: Profil
       <Show when={chosen() && !chosen()!.ready && chosen()}>
         {(p) => (
           <div class="profile-login">
-            <span class="muted">{profileLabel(p().name)} isn’t logged in. On the Mac, run</span>
-            <code>{p().login}</code>
+            <Show
+              when={!isPhoneHost()}
+              fallback={<span class="muted">{backendName()} isn’t signed in on this phone.</span>}
+            >
+              <span class="muted">{profileLabel(p().name)} isn’t logged in. On the Mac, run</span>
+              <code>{p().login}</code>
+            </Show>
             <span class="profile-actions">
-              <Show when={local()}>
+              <Show when={isPhoneHost()}>
+                <button class="btn small" onClick={() => void signInOnPhone(targetBackend()).catch((err: Error) => setError(err.message))}>
+                  Sign in
+                </button>
+              </Show>
+              <Show when={local() && !isPhoneHost()}>
                 <button
                   class="btn small"
                   onClick={() =>
@@ -412,7 +424,7 @@ export function Profiles(props: { backend?: 'claude' | 'codex'; profiles: Profil
       <Show
         when={adding()}
         fallback={
-          <Show when={props.canAdd !== false}>
+          <Show when={props.canAdd !== false && !isPhoneHost()}>
             <button class="link muted" onClick={() => setAdding(true)}>
               Add a {backendName()} profile
             </button>

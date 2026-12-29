@@ -3,6 +3,7 @@
 // default, with a local mirror for instant first paint before `/api/options` resolves.
 
 import { PRIMARY_PERMISSION_MODES, type PermissionMode, type PrimaryPermissionMode, type StartOptions } from '../../../shared/types.ts';
+import { isAndroidApp } from '../android.ts';
 import { post } from '../api.ts';
 import { pairingGeneration, unpaired } from './key.ts';
 import { Store } from './store.ts';
@@ -18,7 +19,7 @@ function readCachedDefault(): PrimaryPermissionMode {
   } catch {
     // Private browsing / SSR test environment: fall back to default.
   }
-  return 'super';
+  return isAndroidApp() ? 'default' : 'super';
 }
 
 function writeCachedDefault(mode: PrimaryPermissionMode): void {

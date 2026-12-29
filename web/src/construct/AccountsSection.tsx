@@ -6,6 +6,7 @@ import { createSignal, For, onSettled, Show } from 'solid-js';
 import type { ProfileOption } from '../../../shared/types.ts';
 import { MAIN_PROFILE } from '../../../shared/profiles.ts';
 import { fromStore } from '../adapter.ts';
+import { isPhoneHost, signInOnPhone } from '../android.ts';
 import { post } from '../api.ts';
 import { profileLabel } from '../format.ts';
 import { startOptions } from '../settings.tsx';
@@ -90,31 +91,34 @@ function BackendAccountsGroup(props: BackendAccountsGroupProps) {
         <span id={props.headingId} class="settings-section-title">
           {props.title}
         </span>
-        <Show
-          when={!adding()}
-          fallback={
+        {/* A phone has one account of each kind, signed in through the app. */}
+        <Show when={!isPhoneHost()}>
+          <Show
+            when={!adding()}
+            fallback={
+              <button
+                type="button"
+                class="quota-refresh"
+                onClick={() => {
+                  setAdding(false);
+                  setError(undefined);
+                }}
+              >
+                Cancel
+              </button>
+            }
+          >
             <button
               type="button"
               class="quota-refresh"
               onClick={() => {
-                setAdding(false);
+                setAdding(true);
                 setError(undefined);
               }}
             >
-              Cancel
+              + Add profile
             </button>
-          }
-        >
-          <button
-            type="button"
-            class="quota-refresh"
-            onClick={() => {
-              setAdding(true);
-              setError(undefined);
-            }}
-          >
-            + Add profile
-          </button>
+          </Show>
         </Show>
       </div>
 
@@ -187,10 +191,21 @@ function BackendAccountsGroup(props: BackendAccountsGroupProps) {
 
                   <Show when={!p().ready && p().login}>
                     <div class="accounts-login">
-                      <span>{props.cliHint}</span>
-                      <code>{p().login}</code>
+                      <Show when={!isPhoneHost()}>
+                        <span>{props.cliHint}</span>
+                        <code>{p().login}</code>
+                      </Show>
                       <div class="accounts-login-actions">
-                        <Show when={props.local}>
+                        <Show when={isPhoneHost()}>
+                          <button
+                            type="button"
+                            class="btn small primary"
+                            onClick={() => void signInOnPhone(props.backend).catch((err: Error) => setError(err.message))}
+                          >
+                            Sign in
+                          </button>
+                        </Show>
+                        <Show when={props.local && !isPhoneHost()}>
                           <button
                             type="button"
                             class="btn small"
@@ -199,13 +214,15 @@ function BackendAccountsGroup(props: BackendAccountsGroupProps) {
                             Open login on Mac
                           </button>
                         </Show>
-                        <button
-                          type="button"
-                          class="btn small"
-                          onClick={() => handleCopy(p().name, p().login!)}
-                        >
-                          {copiedName() === p().name ? 'Copied' : 'Copy command'}
-                        </button>
+                        <Show when={!isPhoneHost()}>
+                          <button
+                            type="button"
+                            class="btn small"
+                            onClick={() => handleCopy(p().name, p().login!)}
+                          >
+                            {copiedName() === p().name ? 'Copied' : 'Copy command'}
+                          </button>
+                        </Show>
                         <button
                           type="button"
                           class="btn small"

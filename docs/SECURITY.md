@@ -36,6 +36,16 @@ What the rules cover and miss:
 
 Moving the key to the Keychain wouldn't help much: any program running as your macOS user can ask `security` for it.
 
+## On an Android phone
+
+The [Android app](ANDROID.md) can run the host on the phone itself. That changes three things:
+
+- **Reads need a key too.** Every installed app can reach the phone's loopback ports, so there (`SUPERSPACE_PHONE=1`) each `/api/` request must carry a read-only cookie that only the app has, as well as the pairing key for changes. The app opens the page only while the host it started itself holds the port.
+- **No Seatbelt.** Android keeps other apps out, but the host and its agents are one app. The deny rules and the tool guard still apply; a program an agent starts can get around them and read the pairing key or the agents' logins. Ask is therefore the default mode on a phone, and Super holds nothing back there.
+- **An older app target.** The app targets Android 9's rules (as Termux does), because later ones forbid starting programs from an app's own files.
+
+The proxy that gives agents their network listens on loopback with a secret that is new at every start. It passes TLS through and can't read it.
+
 ## Other safeguards
 
 - Sessions run on your own subscriptions through the unmodified official local CLIs (`claude`, `codex app-server --stdio`, `agy acp --stdio --sandbox`). Child environments are scrubbed of API keys, tokens, and provider switches, and login status is verified before launch.

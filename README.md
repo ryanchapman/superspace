@@ -101,6 +101,8 @@ node tools/service.ts install
 open apps/macos/dist/Superspace.app
 ```
 
+For an Android phone without Google services, such as one with GrapheneOS, build [`apps/android`](docs/ANDROID.md). It runs the host and its agents on the phone itself, or pairs with your Mac.
+
 To pair your iPhone or another browser, open **Settings (`⌘,`) → Safety & Host → Pair a device → Show QR & code** and scan with your iPhone Camera.
 
 ---

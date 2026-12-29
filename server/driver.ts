@@ -1806,8 +1806,8 @@ export class Driver extends EventEmitter {
     child.once('error', (err) => (failed = err));
     child.once('exit', () => (exited = true));
     child.unref();
-    // Wait for the runner's socket.
-    for (let i = 0; i < 100; i++) {
+    // Wait for the runner's socket. A slow phone takes several seconds; one that fails exits at once.
+    for (let i = 0; i < 400; i++) {
       if (failed) {
         oplog('runner-start-failed', { session: meta.id, reason: errorCode(failed) });
         throw new DriveError(500, `Could not start the session runner with ${node}: ${failed.message}`, { beforeWrite: true });
@@ -1832,7 +1832,7 @@ export class Driver extends EventEmitter {
         }
       }
     }
-    oplog('runner-start-failed', { session: meta.id, reason: exited ? 'exited before socket' : 'no socket after 5 s' });
+    oplog('runner-start-failed', { session: meta.id, reason: exited ? 'exited before socket' : 'no socket after 20 s' });
     throw new DriveError(500, 'The session runner did not start', { beforeWrite: true });
   }
 

@@ -1,5 +1,6 @@
 // Client-side Zero-Content Web Push subscription manager (iPhone PWA + desktop browsers).
 
+import { androidAlerts, isAndroidApp, testAndroidAlert } from '../android.ts';
 import { post } from '../api.ts';
 import { key } from './key.ts';
 import { openTriage } from './triage.ts';
@@ -55,7 +56,22 @@ async function ensureServiceWorker(): Promise<ServiceWorkerRegistration | undefi
   }
 }
 
+/** In the Android app, alerts come from the app's own connection to the host, not from browser push. */
+async function androidStatus(change?: 'on' | 'off'): Promise<PushClientStatus> {
+  const { on } = await androidAlerts(change);
+  return { supported: true, permission: on ? 'granted' : 'default', subscribed: on, deviceCount: 0, iosNeedsHomeScreen: false };
+}
+
 export async function getPushStatus(): Promise<PushClientStatus> {
+  if (isAndroidApp()) {
+    return androidStatus().catch(() => ({
+      supported: false,
+      permission: 'unsupported',
+      subscribed: false,
+      deviceCount: 0,
+      iosNeedsHomeScreen: false,
+    }));
+  }
   const iosNeedsHomeScreen = isIosStandaloneNeeded();
   const hasApis =
     typeof window !== 'undefined' &&
@@ -105,6 +121,7 @@ export async function getPushStatus(): Promise<PushClientStatus> {
 }
 
 export async function enablePush(): Promise<PushClientStatus> {
+  if (isAndroidApp()) return androidStatus('on');
   if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
     throw new Error(
       isIosStandaloneNeeded()
@@ -141,6 +158,7 @@ export async function enablePush(): Promise<PushClientStatus> {
 }
 
 export async function disablePush(): Promise<PushClientStatus> {
+  if (isAndroidApp()) return androidStatus('off');
   if ('serviceWorker' in navigator) {
     const reg = await navigator.serviceWorker.getRegistration('/sw.js');
     const sub = reg ? await reg.pushManager.getSubscription() : null;
@@ -153,6 +171,10 @@ export async function disablePush(): Promise<PushClientStatus> {
 }
 
 export async function sendTestPush(): Promise<{ sent: number; failed: number }> {
+  if (isAndroidApp()) {
+    await testAndroidAlert();
+    return { sent: 1, failed: 0 };
+  }
   let endpoint: string | undefined;
   if ('serviceWorker' in navigator) {
     const reg = await navigator.serviceWorker.getRegistration('/sw.js');

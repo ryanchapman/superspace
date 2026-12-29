@@ -30,5 +30,5 @@ export const LOW_DISK_BYTES = 2 * 1024 ** 3;
 export function loginProblem(p: ProfileOption): string {
   const who = p.name === MAIN ? 'Claude Code (the main profile)' : `The Claude profile “${p.name}”`;
   const why = !p.reason || /not logged in/i.test(p.reason) ? 'isn’t logged in, so it can’t start or resume sessions' : `can’t start sessions: ${p.reason}`;
-  return `${who} ${why}.${p.login ? ` On the Mac, run: ${p.login}` : ''}`;
+  return `${who} ${why}.${!p.login ? '' : process.env.SUPERSPACE_PHONE === '1' ? ' Sign in under Settings → Workspaces.' : ` On the Mac, run: ${p.login}`}`;
 }

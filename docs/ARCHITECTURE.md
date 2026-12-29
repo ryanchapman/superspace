@@ -16,6 +16,7 @@
 | **Database** | Superspace's own data (the archive) plus a rebuildable index of what its own sessions' transcripts say. | `server/db.ts` |
 | **Native macOS & iOS Apps** | Pure Swift + Metal compositor (`SuperspaceCore` strictly AppKit/SwiftUI-free, zero Electron, built with [ZeroKit](REFERENCES.md#4-zerokit-oskargrothzerokit) via SwiftPM) with macOS OS Space summon, draggable ambient orb/bar, `ZeroKitBackdropBlurView` floating overlays, full-duplex Ari Voice Mode, Living Glass Companion orb, Chromium OSR `IOSurface`, sandboxed SwiftUI `#Previews` (`superspace-swiftui-host`), headless `CoreSimulator` (`superspace-sim-host`), and a `1 UIView` Display P3 iOS host (`UITextInput`, persistent VoiceOver, Face ID approvals). | `apps/macos/`, `apps/ios/`, `server/swiftui.ts`, `server/simHost.ts` |
 | **Web & iPhone UI** | Solid 2 UI (`web/src/`) with frameless Sidebar, live thread, Living Orb parity, File Viewer, Changes, Terminal, Triage, QR pairing, opaque-origin sandboxed inline visuals, and an offline outbox over Tailscale Serve. | `web/src/` |
+| **Android app** | Runs the host, Claude Code and Codex on an Android phone, or shows a Mac's page; native sign-in, screen-lock confirmation, and alerts without Google. See [ANDROID.md](ANDROID.md). | `apps/android/`, `web/src/android.ts`, `server/alertFeed.ts` |
 | **Service tooling** | Installs releases, switches the running one and pairs browsers. | `tools/service.ts` |
 
 ## Where state lives

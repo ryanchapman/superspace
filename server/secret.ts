@@ -3,9 +3,10 @@
 // bar for other programs on this Mac (see docs/SECURITY.md): forging the remote-access
 // headers is not enough to act; they would have to read this file.
 
-import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { chmodSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { linkFile } from './linkFile.ts';
 
 const FORMAT = /^[0-9a-f]{64}$/;
 
@@ -32,7 +33,7 @@ export function installSecret(stateDir: string): string {
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}`;
   writeFileSync(tmp, secret + '\n', { mode: 0o600 });
   try {
-    linkSync(tmp, file);
+    linkFile(tmp, file);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
     const theirs = readFileSync(file, 'utf8').trim();
@@ -49,4 +50,14 @@ export function installSecret(stateDir: string): string {
 export function matches(secret: string, given: unknown): boolean {
   if (typeof given !== 'string' || !FORMAT.test(given)) return false;
   return timingSafeEqual(Buffer.from(secret), Buffer.from(given));
+}
+
+/** What the Android app's cookie holds. It opens reads only, and the key can't be worked out from it. */
+export function readToken(secret: string): string {
+  return createHmac('sha256', secret).update('superspace-read').digest('hex');
+}
+
+/** The read token in a Cookie header, if there is one. */
+export function readCookie(header: string | undefined): string | undefined {
+  return /(?:^|;\s*)superspace-read=([0-9a-f]{64})(?:;|$)/.exec(header ?? '')?.[1];
 }
